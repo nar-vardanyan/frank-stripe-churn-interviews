@@ -1,0 +1,31 @@
+# Secrets the Cloudflare deploy button asks for. Replace every placeholder.
+# Non-secrets with defaults live in wrangler.jsonc (delay, provider, event switches).
+
+STRIPE_WEBHOOK_SECRET=whsec_replace_me
+STRIPE_SECRET_KEY=sk_test_replace_me
+
+FRANK_INTERVIEW_URL=https://app.hifrank.ai/research/your-study-id
+FRANK_API_KEY=frank_sk_live_replace_me
+FRANK_RESEARCH_ID=
+
+FOUNDER_NAME=Ada Lovelace
+PRODUCT_NAME=Northwind
+FROM_EMAIL=ada@northwind.example
+FROM_NAME=
+REPLY_TO=
+
+RESEND_API_KEY=re_replace_me
+
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+SMTP_SECURE=false
+
+# openssl rand -hex 32
+OPTOUT_SECRET=replace_me
+CRON_SECRET=replace_me
+PUBLIC_BASE_URL=https://frank-churn-interviews.your-subdomain.workers.dev
+
+EXCLUDE_EMAILS=
+EXCLUDE_CUSTOMER_IDS=
