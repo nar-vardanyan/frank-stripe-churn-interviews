@@ -1,0 +1,41 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "frank-churn-interviews",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": ["nodejs_compat"],
+  "rules": [
+    {
+      "type": "Text",
+      "globs": ["**/*.txt"],
+      "fallthrough": true
+    }
+  ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CHURN_STORE",
+        "class_name": "ChurnStore"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ChurnStore"]
+    }
+  ],
+  "vars": {
+    "SEND_DELAY_SECONDS": "3600",
+    "INVITE_ON_SUBSCRIPTION_DELETED": "true",
+    "INVITE_ON_CANCEL_AT_PERIOD_END": "true",
+    "EMAIL_PROVIDER": "resend",
+    "TEST_MODE": "false",
+    "STRIPE_TOLERANCE_SECONDS": "300",
+    "FRANK_API_BASE": "https://api.hifrank.ai",
+    "STRIPE_API_BASE": "https://api.stripe.com"
+  }
+}

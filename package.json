@@ -1,0 +1,91 @@
+{
+  "name": "frank-churn-interviews",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Send a short Frank voice-interview invite when a Stripe subscription is canceled.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx src/dev-server.ts",
+    "demo": "tsx scripts/demo.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "deploy": "wrangler deploy"
+  },
+  "cloudflare": {
+    "bindings": {
+      "STRIPE_WEBHOOK_SECRET": {
+        "description": "Signing secret for the Stripe webhook endpoint that points at POST /webhook. From the Stripe Dashboard, or the whsec_ value printed by `stripe listen`."
+      },
+      "STRIPE_SECRET_KEY": {
+        "description": "Stripe secret key (sk_test_ or sk_live_) for the same account as the webhook. Used to read the customer email and cancellation details. Restricted to Customers and Subscriptions read is enough."
+      },
+      "FRANK_INTERVIEW_URL": {
+        "description": "Public interview link of your published Frank churn study. Example: https://app.hifrank.ai/research/your-study-id"
+      },
+      "FRANK_API_KEY": {
+        "description": "Frank secret API key (frank_sk_live_...). Created under API keys in Frank. Shown once. The app uses it to attach private cancel context to the participant."
+      },
+      "FRANK_RESEARCH_ID": {
+        "description": "Optional. Frank research UUID. Leave blank if FRANK_INTERVIEW_URL already contains it."
+      },
+      "FOUNDER_NAME": {
+        "description": "Your name, used to sign the email. Example: Ada Lovelace"
+      },
+      "PRODUCT_NAME": {
+        "description": "Product name as customers know it. Example: Northwind"
+      },
+      "FROM_EMAIL": {
+        "description": "Address the invite is sent from. Must be allowed by Resend or your SMTP server."
+      },
+      "FROM_NAME": {
+        "description": "Optional display name on the From header. Defaults to FOUNDER_NAME."
+      },
+      "REPLY_TO": {
+        "description": "Optional reply-to address."
+      },
+      "RESEND_API_KEY": {
+        "description": "Resend API key. Required when EMAIL_PROVIDER is resend."
+      },
+      "SMTP_HOST": {
+        "description": "SMTP host. Required when EMAIL_PROVIDER is smtp."
+      },
+      "SMTP_PORT": {
+        "description": "SMTP port. 587 for STARTTLS, 465 for implicit TLS."
+      },
+      "SMTP_USER": {
+        "description": "SMTP username."
+      },
+      "SMTP_PASS": {
+        "description": "SMTP password."
+      },
+      "SMTP_SECURE": {
+        "description": "true for implicit TLS on port 465. false for STARTTLS (typical on 587)."
+      },
+      "OPTOUT_SECRET": {
+        "description": "Random string used to sign opt-out links. Generate with `openssl rand -hex 32`."
+      },
+      "CRON_SECRET": {
+        "description": "Bearer token for POST /tasks/flush and POST /privacy/delete. Generate with `openssl rand -hex 32`."
+      },
+      "PUBLIC_BASE_URL": {
+        "description": "Public origin of this worker, with no trailing path. Example: https://frank-churn-interviews.your-subdomain.workers.dev. Used in opt-out links. The cron sender has no request URL, so set this after the first deploy."
+      },
+      "EXCLUDE_EMAILS": {
+        "description": "Comma-separated emails that should never receive a churn invite."
+      },
+      "EXCLUDE_CUSTOMER_IDS": {
+        "description": "Comma-separated Stripe customer ids (cus_...) that should never receive a churn invite."
+      }
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "@types/node": "^22.19.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.50.0"
+  }
+}

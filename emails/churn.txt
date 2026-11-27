@@ -1,0 +1,18 @@
+# Edit this file, then redeploy. Lines starting with # are not sent.
+# Placeholders: {{greeting}} {{founder_name}} {{product_name}} {{interview_url}} {{opt_out_url}} {{plan_name}} {{customer_email}}
+# The first line sets the subject. The rest is the plain-text body.
+
+Subject: Can I ask why you canceled?
+
+Hi {{greeting}},
+
+{{founder_name}} here, from {{product_name}}. I saw that you canceled, and I am sorry to see you go.
+
+If you have 10 minutes, I would like to hear why you left. Frank, an AI interviewer, will ask a few questions by voice. No need to book a time. Start whenever you want:
+
+{{interview_url}}
+
+Thank you,
+{{founder_name}}
+
+If you would rather not get this email, opt out here: {{opt_out_url}}
