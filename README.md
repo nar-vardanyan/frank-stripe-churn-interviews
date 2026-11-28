@@ -1,5 +1,7 @@
 # Frank Churn Interviews for Stripe
 
+Automatic churn interviews for Stripe subscriptions. A small Cloudflare Worker that handles the Stripe `customer.subscription.deleted` webhook (and `cancel_at_period_end`), waits an hour, and emails the customer a short voice interview link. It is a follow-up to the Stripe cancellation survey: Stripe tells you which reason they picked, the interview tells you why.
+
 When someone cancels a subscription, this app emails them a short note from you and a link to a 10 minute voice interview with [Frank](https://www.hifrank.ai/?utm_source=github&utm_medium=stripe-churn-app&utm_campaign=churn-interviews). Frank is an AI interviewer: they talk when they have a minute, and you read the transcript later. You do not have to schedule a call.
 
 This is an independent open source app. It is not affiliated with Stripe, and it is not a Stripe product.
@@ -231,6 +233,26 @@ curl -X DELETE "https://api.hifrank.ai/v1/researches/$FRANK_RESEARCH_ID/particip
 This app does not delete the Stripe customer. Stripe webhooks are retried by Stripe until they succeed. A duplicate delivery does not send a second email.
 
 `POST /tasks/flush` with the same bearer token sends anything that is already due. The cron trigger does that every minute in production.
+
+## FAQ
+
+**Does this replace the Stripe customer portal cancellation reason?** No. Keep it on. The app reads `cancellation_details.feedback` and `cancellation_details.comment` at send time and passes them to Frank as a private note, so the interview can ask about the reason.
+
+**Is this a cancel flow or a save-offer tool?** No. It runs after the cancellation and does not offer discounts or pauses.
+
+**Which Stripe events does it need?** `customer.subscription.deleted` and `customer.subscription.updated`. The update is used only when `cancel_at_period_end` changes to true.
+
+**Does it need the Stripe SDK?** No. The webhook signature is checked with WebCrypto HMAC-SHA256 in the Worker.
+
+**What does Frank cost?** Frank's Free plan includes 225 signup credits plus 60 voice minutes a month, no card required. This app is free and MIT licensed.
+
+## Guides
+
+- [Stripe integration for churn interviews](https://nar-vardanyan.github.io/frank-mcp/stripe-integration-for-churn-interviews.html)
+- [How to automatically interview customers who cancel in Stripe](https://nar-vardanyan.github.io/frank-mcp/how-to-automatically-interview-customers-who-cancel-in-stripe.html)
+- [Stripe cancellation survey vs churn interview](https://nar-vardanyan.github.io/frank-mcp/stripe-cancellation-survey-vs-interview.html)
+- [Set up churn interviews on Stripe webhooks](https://nar-vardanyan.github.io/frank-mcp/set-up-churn-interviews-on-stripe-webhooks.html)
+- [Handle customer.subscription.deleted in a Cloudflare Worker](https://nar-vardanyan.github.io/frank-mcp/stripe-customer-subscription-deleted-webhook-cloudflare-worker.html)
 
 ## Development
 

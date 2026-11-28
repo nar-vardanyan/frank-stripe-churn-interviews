@@ -87,5 +87,17 @@
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
     "wrangler": "^4.50.0"
-  }
+  },
+  "keywords": [
+    "stripe",
+    "stripe-webhooks",
+    "churn",
+    "churn-interviews",
+    "cancellation-survey",
+    "cloudflare-workers",
+    "customer-interviews",
+    "user-research",
+    "saas",
+    "frank"
+  ]
 }
