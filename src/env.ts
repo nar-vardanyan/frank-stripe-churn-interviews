@@ -9,6 +9,7 @@ export interface Env {
   SEND_DELAY_SECONDS?: string;
   INVITE_ON_SUBSCRIPTION_DELETED?: string;
   INVITE_ON_CANCEL_AT_PERIOD_END?: string;
+  INVITE_VOLUNTARY_ONLY?: string;
   EXCLUDE_EMAILS?: string;
   EXCLUDE_CUSTOMER_IDS?: string;
   FRANK_INTERVIEW_URL?: string;

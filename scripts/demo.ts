@@ -66,6 +66,11 @@ const payload = JSON.stringify({
       status: "canceled",
       cancel_at_period_end: false,
       canceled_at: Math.floor(Date.now() / 1000),
+      cancellation_details: {
+        reason: "cancellation_requested",
+        feedback: "too_expensive",
+        comment: "We were not using it enough.",
+      },
     },
   },
 });

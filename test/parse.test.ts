@@ -3,7 +3,7 @@ import test from "node:test";
 import { parseStripeEvent, readSubscription } from "../src/stripe.js";
 import { periodEndEvent, reactivateEvent, subscriptionPayload } from "./harness.js";
 
-const flags = { inviteOnDeleted: true, inviteOnCancelAtPeriodEnd: true };
+const flags = { inviteOnDeleted: true, inviteOnCancelAtPeriodEnd: true, inviteVoluntaryOnly: true };
 
 test("subscription.deleted is a cancellation", () => {
   const event = {

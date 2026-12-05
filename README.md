@@ -1,8 +1,8 @@
 # Frank Churn Interviews for Stripe
 
-Automatic churn interviews for Stripe subscriptions. A small Cloudflare Worker that handles the Stripe `customer.subscription.deleted` webhook (and `cancel_at_period_end`), waits an hour, and emails the customer a short voice interview link. It is a follow-up to the Stripe cancellation survey: Stripe tells you which reason they picked, the interview tells you why.
+Automatic churn interviews for Stripe subscriptions. A small Cloudflare Worker that handles the Stripe `customer.subscription.deleted` webhook (and `cancel_at_period_end`), waits an hour, and emails the customer a short voice interview link when they chose to cancel. It is a follow-up to the Stripe cancellation survey: Stripe tells you which reason they picked, the interview tells you why.
 
-When someone cancels a subscription, this app emails them a short note from you and a link to a 10 minute voice interview with [Frank](https://www.hifrank.ai/?utm_source=github&utm_medium=stripe-churn-app&utm_campaign=churn-interviews). Frank is an AI interviewer: they talk when they have a minute, and you read the transcript later. You do not have to schedule a call.
+When someone cancels a subscription on purpose, this app emails them a short note from you and a link to a 10 minute voice interview with [Frank](https://www.hifrank.ai/?utm_source=github&utm_medium=stripe-churn-app&utm_campaign=churn-interviews). Frank is an AI interviewer: they talk when they have a minute, and you read the transcript later. You do not have to schedule a call. A failed payment or a dispute does not get that email.
 
 This is an independent open source app. It is not affiliated with Stripe, and it is not a Stripe product.
 
@@ -19,7 +19,7 @@ sequenceDiagram
   participant Frank
   participant Customer
   Stripe->>App: customer.subscription.deleted
-  App->>App: Check signature, opt-out, and duplicate
+  App->>App: Check signature, voluntary cancel, opt-out, and duplicate
   Note over App: Wait, default 1 hour
   App->>Frank: Attach plan, tenure, and cancel reason
   App->>Customer: Email the interview link
@@ -27,12 +27,32 @@ sequenceDiagram
 ```
 
 1. Stripe sends `customer.subscription.deleted`. If you leave the option on, it also sends `customer.subscription.updated` when `cancel_at_period_end` flips to true.
-2. The app checks the webhook signature, skips anyone on your exclude list or opt-out list, and skips a cancellation it has already queued or emailed.
+2. The app checks the webhook signature. It invites only when `cancellation_details.reason` is `cancellation_requested`. Failed payments, disputes, a missing reason, and anyone on your exclude list or opt-out list are skipped. A cancellation already queued or emailed is skipped too.
 3. It waits. The default is 1 hour (`SEND_DELAY_SECONDS=3600`). A cron run every minute sends whatever is due, so a 1 hour delay goes out between 60 and 61 minutes. Set the delay to `0` and the webhook sends during the request.
 4. At send time it reads the customer and subscription from Stripe. It does not keep the plan or the cancellation comment in its own database.
 5. It tells Frank who the person is, then emails your plain-text note with the study link.
 
 If they turn cancellation off before the email goes out, the pending invite is dropped. If the email already went out and they later subscribe and cancel again, they can get one new invite. One cancellation produces one email, even when Stripe sends both the "cancels at period end" event and the later delete event.
+
+## Who gets an invite
+
+Only a customer who chose to leave. Stripe records that on the subscription as `cancellation_details.reason`. The values are from the [Subscription object](https://docs.stripe.com/api/subscriptions/object).
+
+| `cancellation_details.reason` | What Stripe means | Invite |
+| --- | --- | --- |
+| `cancellation_requested` | Canceled through the API, the Dashboard, or the customer portal | Yes |
+| `payment_failed` | Canceled automatically after payment retries failed | No, logged |
+| `payment_disputed` | Canceled automatically because a dispute was opened | No, logged |
+| `canceled_by_retention_policy` | Stripe expired a test-mode subscription | No, logged |
+| missing, or any other value | Stripe did not say the customer asked to cancel | No, logged |
+
+The same table applies to `customer.subscription.deleted` and to `customer.subscription.updated` when `cancel_at_period_end` flips to true. A dispute can set that flag too, so the update path checks the reason before queueing an email.
+
+A skipped event is logged with the Stripe reason, for example `cancellation_details.reason=payment_failed`, and nothing is stored. Webhook responses use `ignored` with `involuntary_payment_failed`, `involuntary_payment_disputed`, `retention_policy`, `missing_cancellation_reason`, or `unknown_cancellation_reason`.
+
+`INVITE_VOLUNTARY_ONLY` defaults to `true`. Set it to `false` only if you also want an interview after a failed payment, a dispute, or an event with no reason.
+
+`stripe trigger customer.subscription.deleted` deletes the fixture subscription through the API, so Stripe sets `cancellation_requested` and an invite is sent. An event you build yourself with no `cancellation_details.reason` is skipped. `npm run demo` includes `cancellation_requested` so the logged email still appears.
 
 ## Frank
 
@@ -158,6 +178,7 @@ Local dev stores data in memory. Restarting the process clears it. Production us
 | `SEND_DELAY_SECONDS` | no | `3600` | Wait before sending. `0` sends in the webhook request |
 | `INVITE_ON_SUBSCRIPTION_DELETED` | no | `true` | Honor `customer.subscription.deleted` |
 | `INVITE_ON_CANCEL_AT_PERIOD_END` | no | `true` | Honor the cancel-at-period-end flip |
+| `INVITE_VOLUNTARY_ONLY` | no | `true` | Invite only when Stripe's reason is `cancellation_requested` |
 | `EMAIL_PROVIDER` | no | `resend` (`log` if `TEST_MODE=true` and this is unset) | `resend`, `smtp`, or `log` |
 | `EXCLUDE_EMAILS` | no | empty | Comma-separated emails to skip |
 | `EXCLUDE_CUSTOMER_IDS` | no | empty | Comma-separated `cus_` ids to skip |
@@ -240,7 +261,9 @@ This app does not delete the Stripe customer. Stripe webhooks are retried by Str
 
 **Is this a cancel flow or a save-offer tool?** No. It runs after the cancellation and does not offer discounts or pauses.
 
-**Which Stripe events does it need?** `customer.subscription.deleted` and `customer.subscription.updated`. The update is used only when `cancel_at_period_end` changes to true.
+**Which Stripe events does it need?** `customer.subscription.deleted` and `customer.subscription.updated`. The update is used only when `cancel_at_period_end` changes to true. Both events are invited only when `cancellation_details.reason` is `cancellation_requested`.
+
+**Does a failed payment get an interview?** No. Someone whose card failed, or whose charge was disputed, did not choose to leave. Those events are skipped and the Stripe reason is written to the logs. A missing or unknown reason is skipped too. Set `INVITE_VOLUNTARY_ONLY=false` if you want an invite for every ending.
 
 **Does it need the Stripe SDK?** No. The webhook signature is checked with WebCrypto HMAC-SHA256 in the Worker.
 
@@ -264,7 +287,7 @@ npm run dev
 npm run demo
 ```
 
-Tests cover signature checks, idempotency, the delay, and the template.
+Tests cover signature checks, idempotency, the delay, the template, and voluntary versus failed-payment, dispute, and missing-reason cancellations.
 
 ## License
 
