@@ -19,6 +19,7 @@ export interface AppConfig {
   sendDelaySeconds: number;
   inviteOnDeleted: boolean;
   inviteOnCancelAtPeriodEnd: boolean;
+  inviteVoluntaryOnly: boolean;
   excludeEmails: string[];
   excludeCustomerIds: string[];
   frankInterviewUrl: string;
@@ -87,6 +88,7 @@ export function loadConfig(env: EnvMap): AppConfig {
     sendDelaySeconds: integer(env.SEND_DELAY_SECONDS, 3600, "SEND_DELAY_SECONDS"),
     inviteOnDeleted: bool(env.INVITE_ON_SUBSCRIPTION_DELETED, true),
     inviteOnCancelAtPeriodEnd: bool(env.INVITE_ON_CANCEL_AT_PERIOD_END, true),
+    inviteVoluntaryOnly: bool(env.INVITE_VOLUNTARY_ONLY, true),
     excludeEmails: list(env.EXCLUDE_EMAILS).map((email) => email.toLowerCase()),
     excludeCustomerIds: list(env.EXCLUDE_CUSTOMER_IDS),
     frankInterviewUrl,

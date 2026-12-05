@@ -57,7 +57,16 @@ export async function handleWebhook(
   const action = parseStripeEvent(event, deps.config);
   deps.log(`Webhook ${event.id ?? "unknown"} ${event.type ?? "unknown"} -> ${action.type}.`);
   if (action.type === "ignore") {
-    return { status: 200, body: { ok: true, action: "ignored", reason: action.reason } };
+    if (action.detail) deps.log(`No interview invite. ${action.detail}`);
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        action: "ignored",
+        reason: action.reason,
+        ...(action.cancellationReason !== undefined ? { cancellationReason: action.cancellationReason } : {}),
+      },
+    };
   }
   if (action.type === "reactivate") {
     await deps.store.reactivate(action.subscriptionId);

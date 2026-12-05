@@ -81,13 +81,35 @@ export interface StripeEvent {
 }
 
 export type ParsedStripeAction =
-  | { type: "ignore"; reason: string }
+  | { type: "ignore"; reason: string; detail?: string; cancellationReason?: string | null }
   | { type: "cancel"; subscriptionId: string; customerId: string; marker: string }
   | { type: "reactivate"; subscriptionId: string; customerId: string };
 
+/**
+ * Stripe's cancellation_details.reason, from the Subscription object.
+ * cancellation_requested is an explicit cancel (API, Dashboard, or customer portal).
+ * payment_failed and payment_disputed are automatic. canceled_by_retention_policy
+ * is Stripe expiring a test-mode subscription. Anything else, including a missing
+ * reason, is not treated as a customer choice.
+ */
+export type CancellationClass =
+  | { kind: "voluntary"; reason: "cancellation_requested" }
+  | { kind: "involuntary"; reason: "payment_failed" | "payment_disputed" | "canceled_by_retention_policy" }
+  | { kind: "missing"; reason: null }
+  | { kind: "unknown"; reason: string };
+
+export function classifyCancellationReason(reason: string | null): CancellationClass {
+  if (reason == null) return { kind: "missing", reason: null };
+  if (reason === "cancellation_requested") return { kind: "voluntary", reason };
+  if (reason === "payment_failed" || reason === "payment_disputed" || reason === "canceled_by_retention_policy") {
+    return { kind: "involuntary", reason };
+  }
+  return { kind: "unknown", reason };
+}
+
 export function parseStripeEvent(
   event: StripeEvent,
-  config: { inviteOnDeleted: boolean; inviteOnCancelAtPeriodEnd: boolean },
+  config: { inviteOnDeleted: boolean; inviteOnCancelAtPeriodEnd: boolean; inviteVoluntaryOnly: boolean },
 ): ParsedStripeAction {
   const type = event.type ?? "";
   const object = event.data?.object;
@@ -99,6 +121,8 @@ export function parseStripeEvent(
 
   if (type === "customer.subscription.deleted") {
     if (!config.inviteOnDeleted) return { type: "ignore", reason: "deleted_disabled" };
+    const skipped = skipUnlessVoluntary(object, subscriptionId, config.inviteVoluntaryOnly);
+    if (skipped) return skipped;
     const canceledAt = numberField(object.canceled_at) ?? event.created ?? 0;
     return { type: "cancel", subscriptionId, customerId, marker: `deleted:${canceledAt}` };
   }
@@ -112,6 +136,8 @@ export function parseStripeEvent(
     const wasEnding = previous.cancel_at_period_end === true;
     const isEnding = object.cancel_at_period_end === true;
     if (!wasEnding && isEnding) {
+      const skipped = skipUnlessVoluntary(object, subscriptionId, config.inviteVoluntaryOnly);
+      if (skipped) return skipped;
       const cancelAt = numberField(object.cancel_at) ?? event.created ?? 0;
       return { type: "cancel", subscriptionId, customerId, marker: `period_end:${cancelAt}` };
     }
@@ -212,6 +238,51 @@ export class StripeHttpClient implements StripeClient {
     if (!isRecord(data)) throw new HttpStatusError(502, "stripe", "Stripe returned a non-object body.");
     return data;
   }
+}
+
+function skipUnlessVoluntary(
+  object: Record<string, unknown>,
+  subscriptionId: string,
+  voluntaryOnly: boolean,
+): ParsedStripeAction | null {
+  if (!voluntaryOnly) return null;
+  const classification = classifyCancellationReason(readCancellationReason(object));
+  if (classification.kind === "voluntary") return null;
+  return {
+    type: "ignore",
+    reason: skipCode(classification),
+    detail: skipDetail(subscriptionId, classification),
+    cancellationReason: classification.reason,
+  };
+}
+
+function readCancellationReason(object: Record<string, unknown>): string | null {
+  if (!isRecord(object.cancellation_details)) return null;
+  return stringField(object.cancellation_details.reason);
+}
+
+function skipCode(classification: Exclude<CancellationClass, { kind: "voluntary" }>): string {
+  if (classification.kind === "missing") return "missing_cancellation_reason";
+  if (classification.kind === "unknown") return "unknown_cancellation_reason";
+  if (classification.reason === "payment_failed") return "involuntary_payment_failed";
+  if (classification.reason === "payment_disputed") return "involuntary_payment_disputed";
+  return "retention_policy";
+}
+
+function skipDetail(subscriptionId: string, classification: Exclude<CancellationClass, { kind: "voluntary" }>): string {
+  if (classification.kind === "involuntary" && classification.reason === "payment_failed") {
+    return `Subscription ${subscriptionId} ended after failed payments (cancellation_details.reason=payment_failed).`;
+  }
+  if (classification.kind === "involuntary" && classification.reason === "payment_disputed") {
+    return `Subscription ${subscriptionId} ended after a dispute (cancellation_details.reason=payment_disputed).`;
+  }
+  if (classification.kind === "involuntary") {
+    return `Subscription ${subscriptionId} was expired by Stripe test-mode retention (cancellation_details.reason=canceled_by_retention_policy).`;
+  }
+  if (classification.kind === "missing") {
+    return `Subscription ${subscriptionId} has no cancellation_details.reason.`;
+  }
+  return `Subscription ${subscriptionId} has an unrecognized cancellation_details.reason (${classification.reason}).`;
 }
 
 function priceOf(item: unknown): Record<string, unknown> | null {
